@@ -29,6 +29,7 @@ OUT=build
 APP="$OUT/$NAME.app"
 rm -rf "$APP" "$OUT/obj"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$OUT/obj"
+cp -R Resources/*.lproj "$APP/Contents/Resources/"
 
 echo "▸ Compiling"
 for arch in arm64 x86_64; do
@@ -71,6 +72,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
     <key>CFBundleDisplayName</key><string>$NAME</string>
     <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
     <key>CFBundleExecutable</key><string>$NAME</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleIconFile</key><string>$NAME</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>

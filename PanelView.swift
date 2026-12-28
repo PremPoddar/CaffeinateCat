@@ -26,10 +26,10 @@ enum PanelOption: CaseIterable {
 
     var title: String {
         switch self {
-        case .allowDisplaySleep: return "Allow display to sleep"
-        case .stopOnLowBattery:  return "Turn off at 20% and 10% battery"
-        case .activateOnLaunch:  return "Keep awake when app opens"
-        case .launchAtLogin:     return "Open at login"
+        case .allowDisplaySleep: return L10n.text("Allow display to sleep")
+        case .stopOnLowBattery:  return L10n.text("Turn off at 20% and 10% battery")
+        case .activateOnLaunch:  return L10n.text("Keep awake when app opens")
+        case .launchAtLogin:     return L10n.text("Open at login")
         }
     }
 }
@@ -79,11 +79,13 @@ final class FeatureRowView: NSView {
     weak var delegate: PanelViewDelegate?
 
     private static let durations: [AwakeDuration] = [.indefinite, .minutes(15), .minutes(30), .minutes(60), .custom]
-    private static let durationTitles = ["Indefinite", "15m", "30m", "1h", "Custom"]
+    private static let durationTitles = ["Indefinite", "15m", "30m", "1h", "Custom"].map(L10n.text)
+    private static let headerTextWidth = Metrics.panelWidth - Metrics.rowHorizontalPadding * 2
+        - Metrics.switchWidth - Metrics.headerToggleGap
 
     private let feature: Feature
     private let titleLabel = Labels.make("", font: Typography.rowTitle)
-    private let subtitleLabel = Labels.make("", font: Typography.rowSubtitle)
+    private let subtitleLabel = Labels.make("", font: Typography.rowSubtitle, wraps: true)
     private let toggle = ToggleSwitch()
     private let segmented = SegmentedControl(titles: FeatureRowView.durationTitles)
     private let customRow = DurationFieldRow()
@@ -93,6 +95,9 @@ final class FeatureRowView: NSView {
 
     private var isOn = false
     private var duration: AwakeDuration = .indefinite
+    private var subtitleHeight = Metrics.subtitleHeight
+
+    private var headerHeight: CGFloat { Metrics.titleHeight + Metrics.subtitleGap + subtitleHeight }
 
     override var isFlipped: Bool { true }
 
@@ -126,23 +131,29 @@ final class FeatureRowView: NSView {
     private var showsCountdown: Bool { isOn && duration != .indefinite }
 
     func apply(_ state: FeatureState) {
-        // Only a change in which controls are showing needs a relayout; the per-second countdown
-        // update just swaps label text.
-        let structureChanged = state.on != isOn || state.duration != duration
+        // The countdown text changes every second. Only control visibility and subtitle wrapping
+        // affect the row's height.
+        let subtitleChanged = state.subtitle != subtitleLabel.stringValue
+        let structureChanged = state.on != isOn || state.duration != duration || subtitleChanged
 
         isOn = state.on
         duration = state.duration
 
         titleLabel.stringValue = state.title
-        subtitleLabel.stringValue = state.subtitle
+        if subtitleChanged {
+            subtitleLabel.stringValue = state.subtitle
+            let available = NSSize(width: Self.headerTextWidth, height: 1000)
+            let measured = subtitleLabel.sizeThatFits(available).height
+            subtitleHeight = max(Metrics.subtitleHeight, ceil(measured))
+        }
         toggle.accessibilityTitle = state.title
         if toggle.isOn != state.on { toggle.set(state.on, animated: true) }
         if let index = Self.durations.firstIndex(of: state.duration) {
             segmented.select(index)
         }
         customRow.set(hours: state.customHours, minutes: state.customMinutes)
-        countdownLabel.stringValue = "Awake — \(state.countdown) left"
-        endsAtLabel.stringValue = state.endsAt.isEmpty ? "" : "until \(state.endsAt)"
+        countdownLabel.stringValue = state.countdown.isEmpty ? "" : L10n.format("Awake — %@ left", state.countdown)
+        endsAtLabel.stringValue = state.endsAt.isEmpty ? "" : L10n.format("until %@", state.endsAt)
         progressBar.fraction = state.progress
 
         // Visibility is applied every time (it's a no-op when unchanged) — gating it on a change
@@ -157,7 +168,7 @@ final class FeatureRowView: NSView {
 
     /// Pure: used both to lay out this row and to size the panel.
     var fittingHeight: CGFloat {
-        var height = Metrics.rowVerticalPadding * 2 + Metrics.headerHeight
+        var height = Metrics.rowVerticalPadding * 2 + headerHeight
         if showsDurations {
             height += Metrics.sectionGap + Metrics.segmentedHeight
             if showsCustomFields {
@@ -189,12 +200,12 @@ final class FeatureRowView: NSView {
         subtitleLabel.frame = NSRect(x: pad,
                                      y: y + Metrics.titleHeight + Metrics.subtitleGap,
                                      width: textWidth,
-                                     height: Metrics.subtitleHeight)
+                                     height: subtitleHeight)
         toggle.frame = NSRect(x: bounds.maxX - pad - Metrics.switchWidth,
-                              y: y + (Metrics.headerHeight - Metrics.switchHeight) / 2,
+                              y: y + (headerHeight - Metrics.switchHeight) / 2,
                               width: Metrics.switchWidth,
                               height: Metrics.switchHeight)
-        y += Metrics.headerHeight
+        y += headerHeight
 
         guard showsDurations else { return }
 
@@ -234,12 +245,12 @@ final class PanelView: NSView {
     private let header = AppHeaderView()
     private let caffeinateRow = FeatureRowView(feature: .caffeinate)
     private let lidRow = FeatureRowView(feature: .lid)
-    private let optionsRow = MenuRowView(title: "Options")
+    private let optionsRow = MenuRowView(title: L10n.text("Options"))
     private let optionRows: [PanelOption: OptionRowView]
-    private let removeRuleRow = MenuRowView(title: "Remove Lid-Close Permission…")
-    private let updatesRow = MenuRowView(title: "Check for Updates…")
-    private let aboutRow = MenuRowView(title: "About CaffeinateCat")
-    private let quitRow = MenuRowView(title: "Quit")
+    private let removeRuleRow = MenuRowView(title: L10n.text("Remove Lid-Close Permission…"))
+    private let updatesRow = MenuRowView(title: L10n.text("Check for Updates…"))
+    private let aboutRow = MenuRowView(title: L10n.text("About CaffeinateCat"))
+    private let quitRow = MenuRowView(title: L10n.text("Quit"))
     private let dividers = (0..<4).map { _ in DividerView() }
 
     private var optionsExpanded = false
@@ -296,7 +307,8 @@ final class PanelView: NSView {
             for row in optionRows.values { row.isHidden = !optionsExpanded }
             removeRuleRow.isHidden = !(optionsExpanded && lidRuleInstalled)
         }
-        updatesRow.title = state.availableUpdate.map { "Update to \($0)…" } ?? "Check for Updates…"
+        updatesRow.title = state.availableUpdate.map { L10n.format("Update to %@…", $0) }
+            ?? L10n.text("Check for Updates…")
         updatesRow.isHidden = !state.updatesSupported
         updatesSupported = state.updatesSupported
         needsLayout = true

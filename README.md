@@ -25,7 +25,7 @@ Perfect for when you've got something that needs to keep going: a build, a local
 
 ## ☕ What it does
 
-CaffeinateCat lives in your menu bar as a coffee cup ☕️ that doubles as a battery gauge: the drink inside sits at your battery's level (full, 80, 60, 40, 20, empty) — orange while it's keeping the Mac awake, grey when off — and the cup steams in lid-close mode. It gives you two levels of "stay awake":
+CaffeinateCat lives in your menu bar as a coffee cup ☕️ that doubles as a battery gauge. The cup uses the system's menu bar color when active and appears gray when off. On supported macOS versions, the cup steams in lid-close mode. It gives you two levels of "stay awake":
 
 | Mode | Screen | Idle sleep | Lid closed |
 | --- | --- | --- | --- |
@@ -46,7 +46,9 @@ Rows adapt to the state they describe: before the lid-close permission is instal
 
 The two switches are mutually exclusive — turning one on turns the other off. Each remembers its own duration, across relaunches too. Picking **Custom** reveals hours and minutes fields with stepper arrows (up to 23 h 59 m, starting at 2 h), so any duration is reachable; typing or clicking an arrow restarts the timer straight away.
 
-While a timer runs, the remaining time shows next to the menu bar icon as well as in the panel, with the clock time it ends at. Timers are measured on a clock that keeps running while the Mac sleeps, so a run that spans a sleep ends when it should. When it expires, the Mac goes back to sleeping normally.
+While a timer runs, the panel shows the remaining time and the clock time it ends at. Timers are measured on a clock that keeps running while the Mac sleeps, so a run that spans a sleep ends when it should. When it expires, the Mac goes back to sleeping normally.
+
+The interface follows the preferred language in macOS, including a language set specifically for CaffeinateCat under **System Settings → General → Language & Region**. It supports English, Simplified Chinese, Traditional Chinese, Japanese, French, German, Spanish, and Korean, with English as the fallback.
 
 ### ⚙️ Options
 
@@ -105,6 +107,8 @@ For a quick local binary, with no updater:
 ```sh
 swiftc -O -o CaffeinateCat *.swift
 ```
+
+Keep the `Resources` folder next to the binary to use the translations with a plain Swift build.
 
 To build a proper, universal `CaffeinateCat.app` into `build/` (optimised, with Sparkle, icon and `Info.plist`):
 

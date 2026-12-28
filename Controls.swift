@@ -219,14 +219,20 @@ final class DurationFieldRow: NSView, NSTextFieldDelegate {
     private let minutesField = NumberField(maxValue: 59)
     private let hoursStepper = NSStepper()
     private let minutesStepper = NSStepper()
-    private let hoursUnit = Labels.make("h", font: Typography.customField)
-    private let minutesUnit = Labels.make("m", font: Typography.customField)
+    private let hoursUnit = Labels.make(L10n.text("h"), font: Typography.customField)
+    private let minutesUnit = Labels.make(L10n.text("m"), font: Typography.customField)
 
     init() {
         super.init(frame: NSRect(x: 0, y: 0, width: 200, height: Metrics.customFieldHeight))
 
         configure(hoursStepper, maxValue: hoursField.maxValue, action: #selector(hoursStepperChanged))
         configure(minutesStepper, maxValue: minutesField.maxValue, action: #selector(minutesStepperChanged))
+        let hours = L10n.text("Hours")
+        let minutes = L10n.text("Minutes")
+        hoursField.setAccessibilityLabel(hours)
+        hoursStepper.setAccessibilityLabel(hours)
+        minutesField.setAccessibilityLabel(minutes)
+        minutesStepper.setAccessibilityLabel(minutes)
 
         for field in [hoursField, minutesField] {
             field.delegate = self
@@ -317,7 +323,7 @@ final class DurationFieldRow: NSView, NSTextFieldDelegate {
         var x: CGFloat = 0
 
         // One group is: field, stepper, unit label.
-        func placeGroup(field: NSView, stepper: NSStepper, unit: NSView) {
+        func placeGroup(field: NSView, stepper: NSStepper, unit: NSTextField) {
             field.frame = NSRect(x: x, y: 0, width: Metrics.customFieldWidth, height: height)
             x += Metrics.customFieldWidth + Metrics.stepperGap
 
@@ -328,8 +334,9 @@ final class DurationFieldRow: NSView, NSTextFieldDelegate {
                                    height: stepperHeight)
             x += Metrics.stepperWidth + Metrics.customGap
 
-            unit.frame = NSRect(x: x, y: 0, width: Metrics.customUnitWidth, height: height)
-            x += Metrics.customUnitWidth
+            let unitWidth = max(Metrics.customUnitWidth, unit.fittingSize.width)
+            unit.frame = NSRect(x: x, y: 0, width: unitWidth, height: height)
+            x += unitWidth
         }
 
         placeGroup(field: hoursField, stepper: hoursStepper, unit: hoursUnit)
@@ -700,15 +707,7 @@ final class AppHeaderView: NSView, PaletteAware {
 
 // MARK: - Menu bar icon
 
-/// The system's own cup symbol, with orange liquid filling it to the battery's level.
-///
-/// The outline is the SF Symbol, so it sits naturally among the other menu bar icons. The liquid is
-/// clipped to the cup's enclosed interior, found once per symbol by flood-filling a high-resolution
-/// render of it — no hand-measured geometry to drift when the symbol's artwork changes.
-///
-/// It can't be a template image (the menu bar would flatten it to one colour), so the outline is
-/// tinted `labelColor` inside a drawing handler: the handler re-runs under whatever appearance the
-/// menu bar is drawing with, so it follows a light or dark menu bar independently of the app's own.
+/// A template cup symbol whose fill level tracks the battery. AppKit supplies the menu bar tint.
 enum MenuBarIcon {
     /// Levels the liquid snaps to: full, 80, 60, 40, 20, empty.
     static func step(forBattery percent: Int?) -> Int {
@@ -716,41 +715,33 @@ enum MenuBarIcon {
         return Int((Double(max(0, min(100, percent))) / 20).rounded()) * 20
     }
 
-    /// `awake` colours the liquid orange (grey when off); `steam` marks lid-close mode.
+    /// The entire glyph is dimmed when off. Steam marks lid-close mode when the symbol is available.
     static func image(level: Int, awake: Bool, steam: Bool) -> NSImage? {
-        guard let cup = steam ? (Cup.steaming ?? Cup.plain) : Cup.plain else { return nil }
-        let mask = cup.liquidMask(level: level)
-        let symbol = cup.symbol
-        let size = symbol.size
+        let cup = steam ? (Cup.steaming ?? Cup.plain) : Cup.plain
+        let mask = cup?.liquidMask(level: level)
+        guard let symbol = cup?.symbol ?? NSImage(systemSymbolName: "cup.and.saucer", accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14, weight: .medium))
+        else { return nil }
 
-        let image = NSImage(size: size, flipped: false) { rect in
+        let image = NSImage(size: symbol.size, flipped: false) { rect in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            let dark: Bool
-            if #available(macOS 11.0, *) {
-                dark = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            } else {
-                dark = NSAppearance.current.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            }
-
+            context.saveGState()
+            context.setAlpha(awake ? 1 : 0.45)
+            // Composite the outline and fill before dimming them together.
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
             if let mask {
                 context.saveGState()
                 context.clip(to: rect, mask: mask)
-                let liquid = awake ? (dark ? Palette.dark.accent : Palette.light.accent)
-                                   : NSColor.labelColor.withAlphaComponent(0.3)
-                liquid.setFill()
+                NSColor.black.setFill()
                 rect.fill()
                 context.restoreGState()
             }
-
-            // The symbol, recoloured to the menu bar's label colour.
-            context.beginTransparencyLayer(auxiliaryInfo: nil)
             symbol.draw(in: rect)
-            NSColor.labelColor.setFill()
-            rect.fill(using: .sourceAtop)
             context.endTransparencyLayer()
+            context.restoreGState()
             return true
         }
-        image.isTemplate = false
+        image.isTemplate = true
         return image
     }
 

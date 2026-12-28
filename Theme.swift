@@ -77,7 +77,6 @@ enum Typography {
     static let countdown = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
     static let quit = NSFont.systemFont(ofSize: 13, weight: .regular)
     static let quitShortcut = NSFont.systemFont(ofSize: 11, weight: .regular)
-    static let menuBar = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
     static let appTitle = NSFont.systemFont(ofSize: 13, weight: .bold)
     static let appStatus = NSFont.systemFont(ofSize: 11, weight: .medium)
     static let option = NSFont.systemFont(ofSize: 12.5, weight: .regular)
@@ -138,9 +137,6 @@ enum Metrics {
     static let dividerMargin: CGFloat = 2
 
     static let menuRowHeight: CGFloat = 26
-
-    /// Header block: title, 2pt gap, subtitle.
-    static var headerHeight: CGFloat { titleHeight + subtitleGap + subtitleHeight }
 }
 
 /// Views that cache palette colours outside `draw(_:)` (layers, text field colours) adopt this so
@@ -150,20 +146,17 @@ protocol PaletteAware: AnyObject {
 }
 
 enum Labels {
-    static func make(_ string: String, font: NSFont, alignment: NSTextAlignment = .left) -> NSTextField {
-        let field = NSTextField(labelWithString: string)
+    static func make(_ string: String, font: NSFont, alignment: NSTextAlignment = .left,
+                     wraps: Bool = false) -> NSTextField {
+        let field = wraps ? NSTextField(wrappingLabelWithString: string) : NSTextField(labelWithString: string)
         field.font = font
         field.alignment = alignment
-        field.lineBreakMode = .byTruncatingTail
+        if !wraps { field.lineBreakMode = .byTruncatingTail }
         return field
     }
 }
 
-/// A countdown rendering whose width is fixed by the run's *initial* total rather than by whatever
-/// is left. The design formats as `H:MM:SS` / `M:SS`, which changes length as it counts down —
-/// "10:00" to "9:59" loses a character, and every such change resizes the menu bar item and shoves
-/// everything anchored to it sideways. Fixing the field widths up front keeps the text one constant
-/// size for the entire run, at the cost of a leading zero on short timers.
+/// A panel countdown whose digit count stays fixed through the run.
 struct CountdownFormat {
     /// Digits reserved for the hours field; 0 means the run is under an hour and shows none.
     private let hourDigits: Int

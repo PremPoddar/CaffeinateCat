@@ -12,13 +12,8 @@ final class PanelController: NSObject, NSPopoverDelegate {
     /// Called for ⌘Q while the panel is open, so the shortcut drawn in the quit row is real.
     var onQuit: (() -> Void)?
 
-    /// Supplies fresh state as the panel opens. While it's closed, `apply` is skipped entirely, so
-    /// a running countdown costs nothing but the menu bar label.
+    /// Supplies fresh state as the panel opens.
     var stateProvider: (() -> PanelState)?
-
-    /// Width of the rect the popover centres itself on. Pinned to the status item's trailing edge,
-    /// so it stays put no matter how wide the item's label grows.
-    private static let anchorWidth: CGFloat = 22
 
     private let popover = NSPopover()
     private var localMonitor: Any?
@@ -57,30 +52,8 @@ final class PanelController: NSObject, NSPopoverDelegate {
     // MARK: - State
 
     func apply(_ state: PanelState) {
-        guard isVisible else { return }
         view.apply(state)
         resizeToFit()
-    }
-
-    /// Anchored under the icon, at the item's leading edge.
-    ///
-    /// This is only safe because `AppDelegate` pins the status item to a constant width. Left to
-    /// size itself the item grows leftward as its label widens, and any anchor expressed in the
-    /// button's coordinates then drifts across the screen. Note that reading the item's geometry
-    /// synchronously after setting its title reports a stale window position that makes the
-    /// leading edge look fixed when it is the edge that moves — measure after a layout pass.
-    private func anchorRect(in button: NSStatusBarButton) -> NSRect {
-        NSRect(x: button.bounds.minX,
-               y: button.bounds.minY,
-               width: Self.anchorWidth,
-               height: button.bounds.height)
-    }
-
-    /// Called after the status item's label changes: the anchor is expressed in the button's own
-    /// coordinates, so a width change moves it unless it is recomputed.
-    func updateAnchor(from button: NSStatusBarButton) {
-        guard isVisible else { return }
-        popover.positioningRect = anchorRect(in: button)
     }
 
     private func resizeToFit() {
@@ -113,7 +86,7 @@ final class PanelController: NSObject, NSPopoverDelegate {
         view.refreshPalette()
         resizeToFit()
 
-        popover.show(relativeTo: anchorRect(in: button), of: button, preferredEdge: .minY)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         isVisible = true
 
         // Without this the popover can come up behind the frontmost app, leaving the duration
